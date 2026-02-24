@@ -201,7 +201,7 @@ function VerifyLayout({
             href="/"
             className="inline-block rounded-lg bg-green-600 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-green-700"
           >
-            {status === "success" ? "Make Another Donation" : "Try Again"}
+            {status === "success" ? "Go Back" : "Try Again"}
           </Link>
         </div>
       </div>

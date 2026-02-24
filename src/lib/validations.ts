@@ -9,7 +9,7 @@ export const donationFormSchema = z.object({
       /^(\+234|0)[789]\d{9}$/,
       "Please enter a valid Nigerian phone number"
     ),
-  address: z.string().min(5, "Address must be at least 5 characters"),
+  address: z.string().optional().default(""),
   amount: z
     .number()
     .min(100, "Minimum donation is NGN 100")

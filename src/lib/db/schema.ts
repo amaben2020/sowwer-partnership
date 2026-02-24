@@ -24,7 +24,7 @@ export const donors = pgTable("donors", {
   name: text("name").notNull(),
   email: text("email").notNull(),
   phone: text("phone").notNull(),
-  address: text("address").notNull(),
+  address: text("address"),
   amount: integer("amount").notNull(), // in kobo
   paymentMethod: paymentMethodEnum("payment_method").notNull(),
   billingDay: integer("billing_day"), // 1-28, null for transfer
