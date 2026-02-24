@@ -1,0 +1,108 @@
+import { NextRequest, NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { donors, payments } from "@/lib/db/schema";
+import { verifyWebhookSignature } from "@/lib/paystack";
+import { sendPaymentConfirmation } from "@/lib/email";
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.text();
+    const signature = request.headers.get("x-paystack-signature");
+
+    if (!signature || !verifyWebhookSignature(body, signature)) {
+      return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+    }
+
+    const event = JSON.parse(body);
+
+    if (event.event === "charge.success") {
+      const data = event.data;
+      const reference = data.reference as string;
+
+      // Find the payment by reference
+      const [payment] = await db
+        .select()
+        .from(payments)
+        .where(eq(payments.reference, reference))
+        .limit(1);
+
+      if (!payment) {
+        // Could be a charge from authorization — check paystackReference
+        const [paymentByPaystackRef] = await db
+          .select()
+          .from(payments)
+          .where(eq(payments.paystackReference, reference))
+          .limit(1);
+
+        if (paymentByPaystackRef) {
+          // Already handled or recurring charge — update status
+          await db
+            .update(payments)
+            .set({
+              status: "success",
+              paidAt: new Date(data.paid_at),
+            })
+            .where(eq(payments.id, paymentByPaystackRef.id));
+        }
+
+        return NextResponse.json({ received: true });
+      }
+
+      // Update payment status
+      await db
+        .update(payments)
+        .set({
+          status: "success",
+          paystackReference: data.reference,
+          paidAt: new Date(data.paid_at),
+        })
+        .where(eq(payments.id, payment.id));
+
+      // Get the donor
+      const [donor] = await db
+        .select()
+        .from(donors)
+        .where(eq(donors.id, payment.donorId))
+        .limit(1);
+
+      if (donor) {
+        // If card payment, store authorization code and customer code
+        if (
+          donor.paymentMethod === "card" &&
+          data.authorization?.reusable &&
+          data.authorization?.authorization_code
+        ) {
+          await db
+            .update(donors)
+            .set({
+              authorizationCode: data.authorization.authorization_code,
+              paystackCustomerCode: data.customer?.customer_code || null,
+              updatedAt: new Date(),
+            })
+            .where(eq(donors.id, donor.id));
+        }
+
+        // Send confirmation email
+        try {
+          await sendPaymentConfirmation({
+            email: donor.email,
+            name: donor.name,
+            amount: payment.amount,
+            paymentMethod: donor.paymentMethod,
+            billingDay: donor.billingDay,
+            reference: payment.reference,
+            unsubscribeToken: donor.unsubscribeToken,
+          });
+        } catch (emailError) {
+          console.error("Failed to send confirmation email:", emailError);
+        }
+      }
+    }
+
+    return NextResponse.json({ received: true });
+  } catch (error) {
+    console.error("Webhook error:", error);
+    return NextResponse.json({ error: "Webhook processing failed" }, { status: 500 });
+  }
+}
