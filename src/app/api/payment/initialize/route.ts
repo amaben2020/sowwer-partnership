@@ -5,7 +5,12 @@ import { donors, payments } from "@/lib/db/schema";
 import { donationFormSchema } from "@/lib/validations";
 import { initializeTransaction } from "@/lib/paystack";
 import { nairaToKobo, generateReference } from "@/lib/utils";
-import { APP_URL } from "@/lib/constants";
+
+function getBaseUrl(request: NextRequest): string {
+  const proto = request.headers.get("x-forwarded-proto") || "https";
+  const host = request.headers.get("host") || "localhost:3000";
+  return `${proto}://${host}`;
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -55,7 +60,7 @@ export async function POST(request: NextRequest) {
       email: data.email,
       amount: amountInKobo,
       reference,
-      callbackUrl: `${APP_URL}/payment/verify`,
+      callbackUrl: `${getBaseUrl(request)}/payment/verify`,
       channels,
       metadata: {
         donor_id: donor.id,
