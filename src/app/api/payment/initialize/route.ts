@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
         name: data.name,
         email: data.email,
         phone: data.phone,
-        address: data.address || null,
+        address: null,
         amount: amountInKobo,
         paymentMethod: data.paymentMethod,
         billingDay: data.billingDay,
