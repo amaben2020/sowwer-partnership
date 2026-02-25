@@ -17,10 +17,10 @@ export const donationFormSchema = z.object({
   paymentMethod: z.enum(["card", "transfer"]),
   billingDay: z.number().min(1).max(28).nullable(),
 }).superRefine((data, ctx) => {
-  if (data.paymentMethod === "card" && !data.billingDay) {
+  if (!data.billingDay) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: "Please select a billing day for monthly card charges",
+      message: "Please select a billing day for your monthly donation",
       path: ["billingDay"],
     });
   }

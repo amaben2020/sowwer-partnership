@@ -49,15 +49,17 @@ export function paymentConfirmationEmail(params: {
   unsubscribeToken: string;
 }): { subject: string; html: string } {
   const billingLine = params.billingDay
-    ? `<p>Your card will be charged automatically on the <strong>${ordinalDay(params.billingDay)}</strong> of every month.</p>`
+    ? params.paymentMethod === "card"
+      ? `<p>Your card will be charged automatically on the <strong>${ordinalDay(params.billingDay)}</strong> of every month.</p>`
+      : `<p>We'll send you a payment link on the <strong>${ordinalDay(params.billingDay)}</strong> of every month.</p>`
     : "";
 
   const content = `
     <p>Dear ${params.name},</p>
     <p>Thank you for your generous donation to ${APP_NAME}! Your payment has been received successfully.</p>
     <div class="highlight">
-      <strong>Amount:</strong> ${formatNaira(params.amount)}<br>
-      <strong>Method:</strong> ${params.paymentMethod === "card" ? "Card (Recurring)" : "Bank Transfer"}<br>
+      <strong>Amount:</strong> ${formatNaira(params.amount)} / month<br>
+      <strong>Method:</strong> ${params.paymentMethod === "card" ? "Card (Auto-charge)" : "Bank Transfer (Monthly Link)"}<br>
       <strong>Reference:</strong> ${params.reference}
     </div>
     ${billingLine}
@@ -82,7 +84,7 @@ export function cardReminderEmail(params: {
 }): { subject: string; html: string } {
   const content = `
     <p>Dear ${params.name},</p>
-    <p>This is a friendly reminder that your monthly donation of <strong>${formatNaira(params.amount)}</strong> will be charged to your card on the <strong>${ordinalDay(params.billingDay)}</strong> of this month.</p>
+    <p>This is a friendly reminder that your monthly donation of <strong>${formatNaira(params.amount)}</strong> is coming up on the <strong>${ordinalDay(params.billingDay)}</strong> of this month.</p>
     <p>If you need to make any changes, please contact us before your billing day.</p>
     <p>Thank you for your continued support!</p>
     <p style="margin-top: 32px; font-size: 13px; color: #6b7280;">
@@ -93,6 +95,34 @@ export function cardReminderEmail(params: {
 
   return {
     subject: `Upcoming donation reminder - ${APP_NAME}`,
+    html: baseLayout(content),
+  };
+}
+
+export function transferPaymentLinkEmail(params: {
+  name: string;
+  amount: number; // kobo
+  paymentUrl: string;
+  unsubscribeToken: string;
+}): { subject: string; html: string } {
+  const content = `
+    <p>Dear ${params.name},</p>
+    <p>It's time for your monthly donation of <strong>${formatNaira(params.amount)}</strong> to ${APP_NAME}.</p>
+    <p>Please click the button below to make your payment via bank transfer:</p>
+    <p style="text-align: center; margin: 24px 0;">
+      <a href="${params.paymentUrl}" class="btn">Make Payment</a>
+    </p>
+    <p>If the button doesn't work, copy and paste this link into your browser:</p>
+    <p style="font-size: 13px; word-break: break-all; color: #6b7280;">${params.paymentUrl}</p>
+    <p>Thank you for your continued partnership!</p>
+    <p style="margin-top: 32px; font-size: 13px; color: #6b7280;">
+      To cancel future donations and stop receiving payment links,
+      <a href="${APP_URL}/unsubscribe/${params.unsubscribeToken}">click here to unsubscribe</a>.
+    </p>
+  `;
+
+  return {
+    subject: `Your monthly donation payment link - ${APP_NAME}`,
     html: baseLayout(content),
   };
 }

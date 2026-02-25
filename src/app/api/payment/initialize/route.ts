@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
         address: data.address || null,
         amount: amountInKobo,
         paymentMethod: data.paymentMethod,
-        billingDay: data.paymentMethod === "card" ? data.billingDay : null,
+        billingDay: data.billingDay,
         unsubscribeToken,
       })
       .returning();

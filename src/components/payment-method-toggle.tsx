@@ -20,7 +20,7 @@ export function PaymentMethodToggle({
             : "text-gray-500 hover:text-gray-700"
         }`}
       >
-        Card (Recurring)
+        Card (Auto-charge)
       </button>
       <button
         type="button"
@@ -31,7 +31,7 @@ export function PaymentMethodToggle({
             : "text-gray-500 hover:text-gray-700"
         }`}
       >
-        Bank Transfer
+        Bank Transfer (Monthly Link)
       </button>
     </div>
   );

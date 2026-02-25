@@ -15,22 +15,24 @@ export async function GET(request: NextRequest) {
   const results: { donorId: string; type: string; status: string }[] = [];
 
   try {
-    // Card reminders: notify 3 days before billing day
+    // Reminders: notify 3 days before billing day for all active donors
     const reminderDay = ((today + 3 - 1) % 28) + 1; // 3 days from now, wrapped to 1-28
 
-    const cardDonors = await db
+    const activeDonors = await db
       .select()
       .from(donors)
       .where(
         and(
-          eq(donors.paymentMethod, "card"),
           eq(donors.isActive, true),
           eq(donors.billingDay, reminderDay)
         )
       );
 
-    for (const donor of cardDonors) {
-      if (!donor.authorizationCode || !donor.billingDay) continue;
+    for (const donor of activeDonors) {
+      if (!donor.billingDay) continue;
+
+      // Skip card donors without authorization (they haven't completed initial payment)
+      if (donor.paymentMethod === "card" && !donor.authorizationCode) continue;
 
       try {
         await sendCardReminder({
@@ -40,15 +42,17 @@ export async function GET(request: NextRequest) {
           billingDay: donor.billingDay,
           unsubscribeToken: donor.unsubscribeToken,
         });
-        results.push({ donorId: donor.id, type: "card_reminder", status: "sent" });
+        const type = donor.paymentMethod === "card" ? "card_reminder" : "transfer_reminder";
+        results.push({ donorId: donor.id, type, status: "sent" });
       } catch (error) {
-        console.error(`Failed to send card reminder to ${donor.email}:`, error);
-        results.push({ donorId: donor.id, type: "card_reminder", status: "failed" });
+        console.error(`Failed to send reminder to ${donor.email}:`, error);
+        const type = donor.paymentMethod === "card" ? "card_reminder" : "transfer_reminder";
+        results.push({ donorId: donor.id, type, status: "failed" });
       }
     }
 
     return NextResponse.json({
-      cardReminders: results.length,
+      reminders: results.length,
       results,
     });
   } catch (error) {

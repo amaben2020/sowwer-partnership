@@ -6,9 +6,7 @@ import { BillingDayPicker } from "./billing-day-picker";
 import { CreditCardPreview } from "./credit-card-preview";
 import { donationFormSchema, type DonationFormData } from "@/lib/validations";
 
-const PRESET_AMOUNTS = [1000, 2000, 5000, 10000, 20000, 50000];
-
-function formatPresetAmount(amount: number): string {
+function formatAmount(amount: number): string {
   return new Intl.NumberFormat("en-NG").format(amount);
 }
 
@@ -115,15 +113,12 @@ export function DonationForm() {
                 value={formData.paymentMethod}
                 onChange={(method) => {
                   updateField("paymentMethod", method);
-                  if (method === "transfer") {
-                    updateField("billingDay", null);
-                  }
                 }}
               />
               <p className="mt-2 text-xs text-gray-500">
                 {formData.paymentMethod === "card"
                   ? "Your card will be automatically charged monthly on your chosen day."
-                  : "Make a one-time donation via bank transfer."}
+                  : "We\u2019ll send you a payment link every month on your chosen day."}
               </p>
             </div>
 
@@ -131,30 +126,14 @@ export function DonationForm() {
             <div>
               <label
                 htmlFor="amount"
-                className="mb-2 block text-sm font-medium text-gray-700"
+                className="mb-1 block text-sm font-medium text-gray-700"
               >
-                Donation amount (NGN)
+                Monthly donation amount (NGN)
               </label>
-              <div className="mb-2 flex flex-wrap gap-2">
-                {PRESET_AMOUNTS.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => updateField("amount", String(preset))}
-                    className={`rounded-full px-3 py-1.5 text-sm font-medium transition-all ${
-                      formData.amount === String(preset)
-                        ? "bg-green-600 text-white"
-                        : "bg-gray-100 text-gray-600 hover:bg-green-50 hover:text-green-700"
-                    }`}
-                  >
-                    {formatPresetAmount(preset)}
-                  </button>
-                ))}
-              </div>
               <input
                 id="amount"
                 type="number"
-                placeholder="Or enter custom amount"
+                placeholder="Enter amount"
                 value={formData.amount}
                 onChange={(e) => updateField("amount", e.target.value)}
                 className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
@@ -164,18 +143,16 @@ export function DonationForm() {
               )}
             </div>
 
-            {/* Billing Day (card only) */}
-            {formData.paymentMethod === "card" && (
-              <div>
-                <BillingDayPicker
-                  value={formData.billingDay}
-                  onChange={(day) => updateField("billingDay", day)}
-                />
-                {errors.billingDay && (
-                  <p className="mt-1 text-sm text-red-600">{errors.billingDay}</p>
-                )}
-              </div>
-            )}
+            {/* Billing Day */}
+            <div>
+              <BillingDayPicker
+                value={formData.billingDay}
+                onChange={(day) => updateField("billingDay", day)}
+              />
+              {errors.billingDay && (
+                <p className="mt-1 text-sm text-red-600">{errors.billingDay}</p>
+              )}
+            </div>
 
             {/* Name */}
             <div>
@@ -276,7 +253,7 @@ export function DonationForm() {
             >
               {isSubmitting
                 ? "Processing..."
-                : `Donate ${formData.amount ? `NGN ${formatPresetAmount(Number(formData.amount))}` : ""}`}
+                : `Donate ${formData.amount ? `NGN ${formatAmount(Number(formData.amount))}` : ""}`}
             </button>
           </form>
         </div>
