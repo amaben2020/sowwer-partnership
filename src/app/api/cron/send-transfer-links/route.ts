@@ -7,6 +7,17 @@ import { generateReference } from "@/lib/utils";
 import { sendTransferPaymentLink } from "@/lib/email";
 import { APP_URL } from "@/lib/constants";
 
+function getCurrentUtcCycleRange() {
+  const now = new Date();
+  const cycleStart = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0, 0)
+  );
+  const cycleEnd = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 0, 0, 0, 0)
+  );
+  return { cycleStart, cycleEnd };
+}
+
 export async function GET(request: NextRequest) {
   // Verify cron secret
   const authHeader = request.headers.get("authorization");
@@ -31,6 +42,29 @@ export async function GET(request: NextRequest) {
       );
 
     for (const donor of transferDonors) {
+      // Skip if a transfer link/payment already exists for this donor this month.
+      const { cycleStart, cycleEnd } = getCurrentUtcCycleRange();
+      const donorCyclePayments = await db
+        .select()
+        .from(payments)
+        .where(and(eq(payments.donorId, donor.id), eq(payments.paymentMethod, "transfer")));
+
+      const hasCycleTransferPayment = donorCyclePayments.some((payment) => {
+        if (!payment.createdAt) return false;
+        const createdAt = new Date(payment.createdAt);
+        const inCurrentCycle = createdAt >= cycleStart && createdAt < cycleEnd;
+        const activeStatus = payment.status === "pending" || payment.status === "success";
+        return inCurrentCycle && activeStatus;
+      });
+
+      if (hasCycleTransferPayment) {
+        results.push({
+          donorId: donor.id,
+          status: "skipped_existing_cycle_link",
+        });
+        continue;
+      }
+
       const reference = generateReference();
 
       try {
