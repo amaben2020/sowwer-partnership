@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { donors, payments } from "@/lib/db/schema";
 import { verifyTransaction } from "@/lib/paystack";
 import { sendPaymentConfirmation } from "@/lib/email";
+import { sendPaymentConfirmationSms } from "@/lib/sms";
 import { formatNaira } from "@/lib/utils";
 import Link from "next/link";
 import { CreditCardPreview } from "@/components/credit-card-preview";
@@ -20,7 +21,6 @@ export default async function VerifyPage({ searchParams }: VerifyPageProps) {
   }
 
   try {
-    // Verify with Paystack
     const verification = await verifyTransaction(reference);
 
     if (verification.data.status !== "success") {
@@ -32,7 +32,6 @@ export default async function VerifyPage({ searchParams }: VerifyPageProps) {
       );
     }
 
-    // Find the payment record
     const [payment] = await db
       .select()
       .from(payments)
@@ -48,7 +47,6 @@ export default async function VerifyPage({ searchParams }: VerifyPageProps) {
       );
     }
 
-    // Update payment status
     await db
       .update(payments)
       .set({
@@ -58,7 +56,6 @@ export default async function VerifyPage({ searchParams }: VerifyPageProps) {
       })
       .where(eq(payments.id, payment.id));
 
-    // Get the donor
     const [donor] = await db
       .select()
       .from(donors)
@@ -66,7 +63,6 @@ export default async function VerifyPage({ searchParams }: VerifyPageProps) {
       .limit(1);
 
     if (donor) {
-      // Store authorization code for card payments
       if (
         donor.paymentMethod === "card" &&
         verification.data.authorization?.reusable &&
@@ -84,26 +80,33 @@ export default async function VerifyPage({ searchParams }: VerifyPageProps) {
           .where(eq(donors.id, donor.id));
       }
 
-      // Send confirmation email
       try {
-        await sendPaymentConfirmation({
-          email: donor.email,
-          name: donor.name,
-          amount: payment.amount,
-          paymentMethod: donor.paymentMethod,
-          billingDay: donor.billingDay,
-          reference: payment.reference,
-          unsubscribeToken: donor.unsubscribeToken,
-        });
-      } catch (emailError) {
-        console.error("Failed to send confirmation email:", emailError);
+        await Promise.allSettled([
+          sendPaymentConfirmation({
+            email: donor.email,
+            name: donor.name,
+            amount: payment.amount,
+            paymentMethod: donor.paymentMethod,
+            billingDay: donor.billingDay,
+            reference: payment.reference,
+            unsubscribeToken: donor.unsubscribeToken,
+          }),
+          sendPaymentConfirmationSms({
+            phone: donor.phone,
+            name: donor.name,
+            amount: payment.amount,
+            reference: payment.reference,
+          }),
+        ]);
+      } catch (notifyError) {
+        console.error("Failed to send confirmation:", notifyError);
       }
     }
 
     return (
       <VerifyLayout
         status="success"
-        message="Your donation has been received successfully!"
+        message="Your partnership donation has been received."
         amount={payment.amount}
         name={donor?.name}
         paymentMethod={donor?.paymentMethod}
@@ -137,74 +140,86 @@ function VerifyLayout({
   billingDay?: number | null;
 }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-12">
-      <div className="w-full max-w-md text-center">
-        <div className="rounded-2xl bg-white p-8 shadow-lg">
-          <div
-            className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${
-              status === "success" ? "bg-green-100" : "bg-red-100"
-            }`}
-          >
-            {status === "success" ? (
-              <svg
-                className="h-8 w-8 text-green-600"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
-            ) : (
-              <svg
-                className="h-8 w-8 text-red-600"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
-            )}
-          </div>
-
-          <h1
-            className={`mb-2 text-2xl font-bold ${
-              status === "success" ? "text-green-700" : "text-red-700"
-            }`}
-          >
-            {status === "success" ? "Thank You!" : "Payment Failed"}
+    <div className="flex min-h-screen flex-col bg-[var(--color-background)]">
+      {/* Header */}
+      <header className="border-b border-[var(--color-light-gray)] bg-white">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
+          <h1 className="font-serif text-xl font-semibold tracking-wide text-[var(--color-charcoal)]">
+            Sowwer
           </h1>
-
-          <p className="mb-4 text-gray-600">{message}</p>
-
-          {status === "success" && amount && name && paymentMethod && (
-            <div className="mb-6">
-              <CreditCardPreview
-                name={name}
-                amount={formatNaira(amount)}
-                paymentMethod={paymentMethod}
-                billingDay={billingDay ?? null}
-              />
-            </div>
-          )}
-
-          <Link
-            href="/"
-            className="inline-block rounded-lg bg-green-600 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-green-700"
-          >
-            {status === "success" ? "Go Back" : "Try Again"}
-          </Link>
         </div>
-      </div>
+      </header>
+
+      <main className="flex flex-1 items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md text-center">
+          <div className="border border-[var(--color-light-gray)] bg-white p-10">
+            {/* Icon */}
+            <div
+              className={`mx-auto mb-6 flex h-16 w-16 items-center justify-center ${
+                status === "success" ? "bg-[var(--color-cream)]" : "bg-red-50"
+              }`}
+            >
+              {status === "success" ? (
+                <svg
+                  className="h-7 w-7 text-[var(--color-charcoal)]"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M5 13l4 4L19 7"
+                  />
+                </svg>
+              ) : (
+                <svg
+                  className="h-7 w-7 text-red-600"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              )}
+            </div>
+
+            <h2
+              className={`mb-3 font-serif text-2xl font-semibold ${
+                status === "success" ? "text-[var(--color-charcoal)]" : "text-red-700"
+              }`}
+            >
+              {status === "success" ? "Thank You" : "Payment Failed"}
+            </h2>
+
+            <p className="mb-6 text-sm leading-relaxed text-[var(--color-warm-gray)]">{message}</p>
+
+            {status === "success" && amount && name && paymentMethod && (
+              <div className="mb-8 flex justify-center">
+                <CreditCardPreview
+                  name={name}
+                  amount={formatNaira(amount)}
+                  paymentMethod={paymentMethod}
+                  billingDay={billingDay ?? null}
+                />
+              </div>
+            )}
+
+            <Link
+              href="/"
+              className="inline-block bg-[var(--color-charcoal)] px-8 py-3 text-xs font-semibold uppercase tracking-[0.15em] text-white transition-colors hover:bg-[var(--color-charcoal-light)]"
+            >
+              {status === "success" ? "Return Home" : "Try Again"}
+            </Link>
+          </div>
+        </div>
+      </main>
     </div>
   );
 }

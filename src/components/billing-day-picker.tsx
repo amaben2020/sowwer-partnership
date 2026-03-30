@@ -10,22 +10,22 @@ export function BillingDayPicker({ value, onChange }: BillingDayPickerProps) {
 
   return (
     <div>
-      <label className="mb-2 block text-sm font-medium text-gray-700">
-        Monthly billing day
+      <label className="mb-2 block font-serif text-sm font-medium text-[var(--color-charcoal)]">
+        Monthly Billing Day
       </label>
-      <p className="mb-3 text-xs text-gray-500">
-        Your card will be charged on this day every month
+      <p className="mb-3 text-xs text-[var(--color-warm-gray)]">
+        Select the day of the month for your recurring donation
       </p>
-      <div className="grid grid-cols-7 gap-1.5">
+      <div className="grid grid-cols-7 gap-1">
         {days.map((day) => (
           <button
             key={day}
             type="button"
             onClick={() => onChange(day)}
-            className={`flex h-9 w-full items-center justify-center rounded-md text-sm font-medium transition-all ${
+            className={`flex h-9 w-full items-center justify-center text-sm transition-all ${
               value === day
-                ? "bg-green-600 text-white shadow-sm"
-                : "bg-gray-50 text-gray-700 hover:bg-green-50 hover:text-green-700"
+                ? "bg-[var(--color-charcoal)] font-medium text-white"
+                : "bg-[var(--color-cream)] text-[var(--color-charcoal)] hover:bg-[var(--color-light-gray)]"
             }`}
           >
             {day}

@@ -4,6 +4,7 @@ import {
   cardReminderEmail,
   recurringPaymentSuccessEmail,
   transferPaymentLinkEmail,
+  failedChargePaymentLinkEmail,
 } from "./email-templates";
 
 sgMail.setApiKey(process.env.SENDGRID_API_KEY!);
@@ -65,5 +66,16 @@ export async function sendTransferPaymentLink(params: {
   unsubscribeToken: string;
 }) {
   const { subject, html } = transferPaymentLinkEmail(params);
+  await sendEmail(params.email, subject, html);
+}
+
+export async function sendFailedChargePaymentLink(params: {
+  email: string;
+  name: string;
+  amount: number;
+  paymentUrl: string;
+  unsubscribeToken: string;
+}) {
+  const { subject, html } = failedChargePaymentLinkEmail(params);
   await sendEmail(params.email, subject, html);
 }

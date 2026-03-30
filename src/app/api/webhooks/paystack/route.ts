@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { donors, payments } from "@/lib/db/schema";
 import { verifyWebhookSignature } from "@/lib/paystack";
 import { sendPaymentConfirmation } from "@/lib/email";
+import { sendPaymentConfirmationSms } from "@/lib/sms";
 
 export async function POST(request: NextRequest) {
   try {
@@ -83,19 +84,27 @@ export async function POST(request: NextRequest) {
             .where(eq(donors.id, donor.id));
         }
 
-        // Send confirmation email
+        // Send confirmation email + SMS
         try {
-          await sendPaymentConfirmation({
-            email: donor.email,
-            name: donor.name,
-            amount: payment.amount,
-            paymentMethod: donor.paymentMethod,
-            billingDay: donor.billingDay,
-            reference: payment.reference,
-            unsubscribeToken: donor.unsubscribeToken,
-          });
-        } catch (emailError) {
-          console.error("Failed to send confirmation email:", emailError);
+          await Promise.allSettled([
+            sendPaymentConfirmation({
+              email: donor.email,
+              name: donor.name,
+              amount: payment.amount,
+              paymentMethod: donor.paymentMethod,
+              billingDay: donor.billingDay,
+              reference: payment.reference,
+              unsubscribeToken: donor.unsubscribeToken,
+            }),
+            sendPaymentConfirmationSms({
+              phone: donor.phone,
+              name: donor.name,
+              amount: payment.amount,
+              reference: payment.reference,
+            }),
+          ]);
+        } catch (notifyError) {
+          console.error("Failed to send confirmation:", notifyError);
         }
       }
     }

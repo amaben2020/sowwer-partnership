@@ -5,6 +5,7 @@ import { donors, payments } from "@/lib/db/schema";
 import { initializeTransaction } from "@/lib/paystack";
 import { generateReference } from "@/lib/utils";
 import { sendTransferPaymentLink } from "@/lib/email";
+import { sendTransferPaymentLinkSms } from "@/lib/sms";
 import { APP_URL } from "@/lib/constants";
 
 function getCurrentUtcCycleRange() {
@@ -93,14 +94,22 @@ export async function GET(request: NextRequest) {
 
         const paymentUrl = paystackResponse.data.authorization_url;
 
-        // Send the payment link via email
-        await sendTransferPaymentLink({
-          email: donor.email,
-          name: donor.name,
-          amount: donor.amount,
-          paymentUrl,
-          unsubscribeToken: donor.unsubscribeToken,
-        });
+        // Send the payment link via email + SMS
+        await Promise.allSettled([
+          sendTransferPaymentLink({
+            email: donor.email,
+            name: donor.name,
+            amount: donor.amount,
+            paymentUrl,
+            unsubscribeToken: donor.unsubscribeToken,
+          }),
+          sendTransferPaymentLinkSms({
+            phone: donor.phone,
+            name: donor.name,
+            amount: donor.amount,
+            paymentUrl,
+          }),
+        ]);
 
         results.push({ donorId: donor.id, status: "sent" });
       } catch (error) {

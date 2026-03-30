@@ -3,6 +3,7 @@ import { eq, and } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { donors, payments } from "@/lib/db/schema";
 import { sendCardReminder, sendTransferPaymentLink } from "@/lib/email";
+import { sendCardReminderSms, sendTransferPaymentLinkSms } from "@/lib/sms";
 import { initializeTransaction } from "@/lib/paystack";
 import { generateReference } from "@/lib/utils";
 import { APP_URL } from "@/lib/constants";
@@ -100,13 +101,21 @@ export async function GET(request: NextRequest) {
             },
           });
 
-          await sendTransferPaymentLink({
-            email: donor.email,
-            name: donor.name,
-            amount: donor.amount,
-            paymentUrl: paystackResponse.data.authorization_url,
-            unsubscribeToken: donor.unsubscribeToken,
-          });
+          await Promise.allSettled([
+            sendTransferPaymentLink({
+              email: donor.email,
+              name: donor.name,
+              amount: donor.amount,
+              paymentUrl: paystackResponse.data.authorization_url,
+              unsubscribeToken: donor.unsubscribeToken,
+            }),
+            sendTransferPaymentLinkSms({
+              phone: donor.phone,
+              name: donor.name,
+              amount: donor.amount,
+              paymentUrl: paystackResponse.data.authorization_url,
+            }),
+          ]);
 
           results.push({
             donorId: donor.id,
@@ -114,13 +123,21 @@ export async function GET(request: NextRequest) {
             status: "sent",
           });
         } else {
-          await sendCardReminder({
-            email: donor.email,
-            name: donor.name,
-            amount: donor.amount,
-            billingDay: donor.billingDay,
-            unsubscribeToken: donor.unsubscribeToken,
-          });
+          await Promise.allSettled([
+            sendCardReminder({
+              email: donor.email,
+              name: donor.name,
+              amount: donor.amount,
+              billingDay: donor.billingDay,
+              unsubscribeToken: donor.unsubscribeToken,
+            }),
+            sendCardReminderSms({
+              phone: donor.phone,
+              name: donor.name,
+              amount: donor.amount,
+              billingDay: donor.billingDay,
+            }),
+          ]);
           results.push({ donorId: donor.id, type: "card_reminder", status: "sent" });
         }
       } catch (error) {

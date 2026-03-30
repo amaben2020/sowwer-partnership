@@ -44,10 +44,10 @@ export default async function UnsubscribePage({
   if (!donor) {
     return (
       <UnsubscribeLayout>
-        <h1 className="mb-2 text-2xl font-bold text-gray-900">
+        <h2 className="mb-3 font-serif text-2xl font-semibold text-[var(--color-charcoal)]">
           Invalid Link
-        </h1>
-        <p className="text-gray-600">
+        </h2>
+        <p className="text-sm text-[var(--color-warm-gray)]">
           This unsubscribe link is invalid or has expired.
         </p>
       </UnsubscribeLayout>
@@ -57,9 +57,9 @@ export default async function UnsubscribePage({
   if (confirmed === "true" || !donor.isActive) {
     return (
       <UnsubscribeLayout>
-        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
+        <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center bg-[var(--color-cream)]">
           <svg
-            className="h-8 w-8 text-green-600"
+            className="h-7 w-7 text-[var(--color-charcoal)]"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -72,14 +72,16 @@ export default async function UnsubscribePage({
             />
           </svg>
         </div>
-        <h1 className="mb-2 text-2xl font-bold text-gray-900">Unsubscribed</h1>
-        <p className="mb-6 text-gray-600">
+        <h2 className="mb-3 font-serif text-2xl font-semibold text-[var(--color-charcoal)]">
+          Unsubscribed
+        </h2>
+        <p className="mb-8 text-sm leading-relaxed text-[var(--color-warm-gray)]">
           You have been successfully unsubscribed. You will no longer receive
           donation reminders or be charged automatically.
         </p>
         <Link
           href="/"
-          className="text-sm text-green-600 hover:text-green-700 hover:underline"
+          className="text-xs font-medium uppercase tracking-[0.15em] text-[var(--color-charcoal)] underline underline-offset-4 hover:no-underline"
         >
           Return to homepage
         </Link>
@@ -91,26 +93,28 @@ export default async function UnsubscribePage({
 
   return (
     <UnsubscribeLayout>
-      <h1 className="mb-2 text-2xl font-bold text-gray-900">Unsubscribe</h1>
-      <p className="mb-6 text-gray-600">
+      <h2 className="mb-3 font-serif text-2xl font-semibold text-[var(--color-charcoal)]">
+        Unsubscribe
+      </h2>
+      <p className="mb-8 text-sm leading-relaxed text-[var(--color-warm-gray)]">
         Hi {donor.name}, are you sure you want to unsubscribe? This will stop
         all future{" "}
         {donor.paymentMethod === "card"
-          ? "automatic card charges and"
-          : ""}{" "}
-        email reminders.
+          ? "automatic card charges and "
+          : ""}
+        email and SMS reminders.
       </p>
       <form action={unsubscribeWithToken}>
         <button
           type="submit"
-          className="rounded-lg bg-red-600 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-700"
+          className="bg-red-700 px-8 py-3 text-xs font-semibold uppercase tracking-[0.15em] text-white transition-colors hover:bg-red-800"
         >
           Confirm Unsubscribe
         </button>
       </form>
       <Link
         href="/"
-        className="mt-4 inline-block text-sm text-gray-500 hover:text-gray-700 hover:underline"
+        className="mt-5 inline-block text-xs text-[var(--color-warm-gray)] underline underline-offset-4 hover:text-[var(--color-charcoal)]"
       >
         Cancel
       </Link>
@@ -120,10 +124,20 @@ export default async function UnsubscribePage({
 
 function UnsubscribeLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-12">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-lg">
-        {children}
-      </div>
+    <div className="flex min-h-screen flex-col bg-[var(--color-background)]">
+      <header className="border-b border-[var(--color-light-gray)] bg-white">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
+          <h1 className="font-serif text-xl font-semibold tracking-wide text-[var(--color-charcoal)]">
+            Sowwer
+          </h1>
+        </div>
+      </header>
+
+      <main className="flex flex-1 items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md border border-[var(--color-light-gray)] bg-white p-10 text-center">
+          {children}
+        </div>
+      </main>
     </div>
   );
 }

@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq, and } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { donors, payments } from "@/lib/db/schema";
-import { chargeAuthorization } from "@/lib/paystack";
-import { sendRecurringPaymentSuccess } from "@/lib/email";
+import { chargeAuthorization, initializeTransaction } from "@/lib/paystack";
+import { sendRecurringPaymentSuccess, sendFailedChargePaymentLink } from "@/lib/email";
+import { sendRecurringPaymentSuccessSms, sendFailedChargePaymentLinkSms } from "@/lib/sms";
 import { generateReference } from "@/lib/utils";
+import { APP_URL } from "@/lib/constants";
 
 export async function GET(request: NextRequest) {
   // Verify cron secret
@@ -75,19 +77,76 @@ export async function GET(request: NextRequest) {
           .where(eq(payments.reference, reference));
 
         if (chargeStatus === "success") {
-          // Send success email
+          // Send success email + SMS
           try {
-            await sendRecurringPaymentSuccess({
-              email: donor.email,
-              name: donor.name,
-              amount: donor.amount,
-              reference,
-              unsubscribeToken: donor.unsubscribeToken,
-            });
-          } catch (emailError) {
+            await Promise.allSettled([
+              sendRecurringPaymentSuccess({
+                email: donor.email,
+                name: donor.name,
+                amount: donor.amount,
+                reference,
+                unsubscribeToken: donor.unsubscribeToken,
+              }),
+              sendRecurringPaymentSuccessSms({
+                phone: donor.phone,
+                name: donor.name,
+                amount: donor.amount,
+                reference,
+              }),
+            ]);
+          } catch (notifyError) {
             console.error(
-              `Failed to send email to ${donor.email}:`,
-              emailError
+              `Failed to notify ${donor.email}:`,
+              notifyError
+            );
+          }
+        } else {
+          // Charge failed — send payment link via email + SMS
+          try {
+            const fallbackRef = generateReference();
+            await db.insert(payments).values({
+              donorId: donor.id,
+              amount: donor.amount,
+              reference: fallbackRef,
+              paymentMethod: "card",
+            });
+
+            const paystackResponse = await initializeTransaction({
+              email: donor.email,
+              amount: donor.amount,
+              reference: fallbackRef,
+              callbackUrl: `${APP_URL}/payment/verify`,
+              channels: ["card", "bank_transfer"],
+              metadata: {
+                donor_id: donor.id,
+                donor_name: donor.name,
+                payment_method: "card",
+                recurring: true,
+                source: "failed_charge_fallback",
+              },
+            });
+
+            const paymentUrl = paystackResponse.data.authorization_url;
+
+            await Promise.allSettled([
+              sendFailedChargePaymentLink({
+                email: donor.email,
+                name: donor.name,
+                amount: donor.amount,
+                paymentUrl,
+                unsubscribeToken: donor.unsubscribeToken,
+              }),
+              sendFailedChargePaymentLinkSms({
+                phone: donor.phone,
+                name: donor.name,
+                amount: donor.amount,
+                paymentUrl,
+              }),
+            ]);
+          } catch (fallbackError) {
+            console.error(
+              `Failed to send fallback payment link to ${donor.email}:`,
+              fallbackError
             );
           }
         }
@@ -101,6 +160,55 @@ export async function GET(request: NextRequest) {
           .update(payments)
           .set({ status: "failed" })
           .where(eq(payments.reference, reference));
+
+        // Attempt to send fallback payment link
+        try {
+          const fallbackRef = generateReference();
+          await db.insert(payments).values({
+            donorId: donor.id,
+            amount: donor.amount,
+            reference: fallbackRef,
+            paymentMethod: "card",
+          });
+
+          const paystackResponse = await initializeTransaction({
+            email: donor.email,
+            amount: donor.amount,
+            reference: fallbackRef,
+            callbackUrl: `${APP_URL}/payment/verify`,
+            channels: ["card", "bank_transfer"],
+            metadata: {
+              donor_id: donor.id,
+              donor_name: donor.name,
+              payment_method: "card",
+              recurring: true,
+              source: "failed_charge_fallback",
+            },
+          });
+
+          const paymentUrl = paystackResponse.data.authorization_url;
+
+          await Promise.allSettled([
+            sendFailedChargePaymentLink({
+              email: donor.email,
+              name: donor.name,
+              amount: donor.amount,
+              paymentUrl,
+              unsubscribeToken: donor.unsubscribeToken,
+            }),
+            sendFailedChargePaymentLinkSms({
+              phone: donor.phone,
+              name: donor.name,
+              amount: donor.amount,
+              paymentUrl,
+            }),
+          ]);
+        } catch (fallbackError) {
+          console.error(
+            `Failed to send fallback payment link to ${donor.email}:`,
+            fallbackError
+          );
+        }
 
         results.push({
           donorId: donor.id,

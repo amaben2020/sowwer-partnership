@@ -78,7 +78,6 @@ export function DonationForm() {
         return;
       }
 
-      // Redirect to Paystack checkout
       window.location.href = data.authorizationUrl;
     } catch {
       setSubmitError("Network error. Please try again.");
@@ -88,8 +87,8 @@ export function DonationForm() {
   }
 
   return (
-    <div className="flex flex-col items-center gap-8 lg:flex-row lg:items-start lg:gap-12">
-      {/* Card Preview - left side on desktop, top on mobile */}
+    <div className="flex flex-col items-center gap-10 lg:flex-row lg:items-start lg:gap-16">
+      {/* Card Preview */}
       <div className="w-full shrink-0 lg:sticky lg:top-12 lg:w-[380px]">
         <CreditCardPreview
           name={formData.name}
@@ -99,22 +98,20 @@ export function DonationForm() {
         />
       </div>
 
-      {/* Form - right side */}
+      {/* Form */}
       <div className="w-full max-w-lg">
-        <div className="rounded-2xl bg-white p-6 shadow-lg sm:p-8">
-          <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="border border-[var(--color-light-gray)] bg-white p-8 sm:p-10">
+          <form onSubmit={handleSubmit} className="space-y-7">
             {/* Payment Method */}
             <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-                Payment method
+              <label className="mb-2.5 block font-serif text-sm font-medium text-[var(--color-charcoal)]">
+                Payment Method
               </label>
               <PaymentMethodToggle
                 value={formData.paymentMethod}
-                onChange={(method) => {
-                  updateField("paymentMethod", method);
-                }}
+                onChange={(method) => updateField("paymentMethod", method)}
               />
-              <p className="mt-2 text-xs text-gray-500">
+              <p className="mt-2.5 text-xs leading-relaxed text-[var(--color-warm-gray)]">
                 {formData.paymentMethod === "card"
                   ? "Your card will be automatically charged monthly on your chosen day."
                   : "We\u2019ll send you a payment link every month on your chosen day."}
@@ -125,9 +122,9 @@ export function DonationForm() {
             <div>
               <label
                 htmlFor="amount"
-                className="mb-1 block text-sm font-medium text-gray-700"
+                className="mb-1.5 block font-serif text-sm font-medium text-[var(--color-charcoal)]"
               >
-                Monthly donation amount (NGN)
+                Monthly Amount (NGN)
               </label>
               <input
                 id="amount"
@@ -135,10 +132,10 @@ export function DonationForm() {
                 placeholder="Enter amount"
                 value={formData.amount}
                 onChange={(e) => updateField("amount", e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                className="w-full border border-[var(--color-light-gray)] bg-white px-4 py-3 text-[var(--color-charcoal)] placeholder-[var(--color-warm-gray)]/50 transition-colors focus:border-[var(--color-charcoal)] focus:outline-none"
               />
               {errors.amount && (
-                <p className="mt-1 text-sm text-red-600">{errors.amount}</p>
+                <p className="mt-1.5 text-xs text-red-600">{errors.amount}</p>
               )}
             </div>
 
@@ -149,7 +146,7 @@ export function DonationForm() {
                 onChange={(day) => updateField("billingDay", day)}
               />
               {errors.billingDay && (
-                <p className="mt-1 text-sm text-red-600">{errors.billingDay}</p>
+                <p className="mt-1.5 text-xs text-red-600">{errors.billingDay}</p>
               )}
             </div>
 
@@ -157,9 +154,9 @@ export function DonationForm() {
             <div>
               <label
                 htmlFor="name"
-                className="mb-1 block text-sm font-medium text-gray-700"
+                className="mb-1.5 block font-serif text-sm font-medium text-[var(--color-charcoal)]"
               >
-                Full name
+                Full Name
               </label>
               <input
                 id="name"
@@ -167,10 +164,10 @@ export function DonationForm() {
                 placeholder="John Doe"
                 value={formData.name}
                 onChange={(e) => updateField("name", e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                className="w-full border border-[var(--color-light-gray)] bg-white px-4 py-3 text-[var(--color-charcoal)] placeholder-[var(--color-warm-gray)]/50 transition-colors focus:border-[var(--color-charcoal)] focus:outline-none"
               />
               {errors.name && (
-                <p className="mt-1 text-sm text-red-600">{errors.name}</p>
+                <p className="mt-1.5 text-xs text-red-600">{errors.name}</p>
               )}
             </div>
 
@@ -178,9 +175,9 @@ export function DonationForm() {
             <div>
               <label
                 htmlFor="email"
-                className="mb-1 block text-sm font-medium text-gray-700"
+                className="mb-1.5 block font-serif text-sm font-medium text-[var(--color-charcoal)]"
               >
-                Email address
+                Email Address
               </label>
               <input
                 id="email"
@@ -188,10 +185,10 @@ export function DonationForm() {
                 placeholder="john@example.com"
                 value={formData.email}
                 onChange={(e) => updateField("email", e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                className="w-full border border-[var(--color-light-gray)] bg-white px-4 py-3 text-[var(--color-charcoal)] placeholder-[var(--color-warm-gray)]/50 transition-colors focus:border-[var(--color-charcoal)] focus:outline-none"
               />
               {errors.email && (
-                <p className="mt-1 text-sm text-red-600">{errors.email}</p>
+                <p className="mt-1.5 text-xs text-red-600">{errors.email}</p>
               )}
             </div>
 
@@ -199,9 +196,9 @@ export function DonationForm() {
             <div>
               <label
                 htmlFor="phone"
-                className="mb-1 block text-sm font-medium text-gray-700"
+                className="mb-1.5 block font-serif text-sm font-medium text-[var(--color-charcoal)]"
               >
-                Phone number
+                Phone Number
               </label>
               <input
                 id="phone"
@@ -209,16 +206,16 @@ export function DonationForm() {
                 placeholder="08012345678"
                 value={formData.phone}
                 onChange={(e) => updateField("phone", e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-gray-900 placeholder-gray-400 focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                className="w-full border border-[var(--color-light-gray)] bg-white px-4 py-3 text-[var(--color-charcoal)] placeholder-[var(--color-warm-gray)]/50 transition-colors focus:border-[var(--color-charcoal)] focus:outline-none"
               />
               {errors.phone && (
-                <p className="mt-1 text-sm text-red-600">{errors.phone}</p>
+                <p className="mt-1.5 text-xs text-red-600">{errors.phone}</p>
               )}
             </div>
 
             {/* Submit Error */}
             {submitError && (
-              <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              <div className="border border-red-200 bg-red-50 p-3 text-sm text-red-700">
                 {submitError}
               </div>
             )}
@@ -227,11 +224,11 @@ export function DonationForm() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full rounded-lg bg-green-600 px-6 py-3 text-base font-semibold text-white transition-colors hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full bg-[var(--color-charcoal)] px-6 py-3.5 font-serif text-sm font-semibold uppercase tracking-[0.15em] text-white transition-colors hover:bg-[var(--color-charcoal-light)] focus:outline-none focus:ring-2 focus:ring-[var(--color-charcoal)] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isSubmitting
                 ? "Processing..."
-                : `Donate ${formData.amount ? `NGN ${formatAmount(Number(formData.amount))}` : ""}`}
+                : `Partner ${formData.amount ? `\u2014 NGN ${formatAmount(Number(formData.amount))}` : ""}`}
             </button>
           </form>
         </div>
