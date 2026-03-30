@@ -47,14 +47,19 @@ export default async function VerifyPage({ searchParams }: VerifyPageProps) {
       );
     }
 
-    await db
-      .update(payments)
-      .set({
-        status: "success",
-        paystackReference: verification.data.reference,
-        paidAt: new Date(verification.data.paid_at),
-      })
-      .where(eq(payments.id, payment.id));
+    // Only update and notify if not already processed (webhook may have handled it)
+    const alreadyProcessed = payment.status === "success";
+
+    if (!alreadyProcessed) {
+      await db
+        .update(payments)
+        .set({
+          status: "success",
+          paystackReference: verification.data.reference,
+          paidAt: new Date(verification.data.paid_at),
+        })
+        .where(eq(payments.id, payment.id));
+    }
 
     const [donor] = await db
       .select()
@@ -63,6 +68,7 @@ export default async function VerifyPage({ searchParams }: VerifyPageProps) {
       .limit(1);
 
     if (donor) {
+      // Always store/update auth code when available
       if (
         donor.paymentMethod === "card" &&
         verification.data.authorization?.reusable &&
@@ -80,26 +86,30 @@ export default async function VerifyPage({ searchParams }: VerifyPageProps) {
           .where(eq(donors.id, donor.id));
       }
 
-      try {
-        await Promise.allSettled([
-          sendPaymentConfirmation({
-            email: donor.email,
-            name: donor.name,
-            amount: payment.amount,
-            paymentMethod: donor.paymentMethod,
-            billingDay: donor.billingDay,
-            reference: payment.reference,
-            unsubscribeToken: donor.unsubscribeToken,
-          }),
-          sendPaymentConfirmationSms({
-            phone: donor.phone,
-            name: donor.name,
-            amount: payment.amount,
-            reference: payment.reference,
-          }),
-        ]);
-      } catch (notifyError) {
-        console.error("Failed to send confirmation:", notifyError);
+      // Only send notifications if this is the first to process
+      if (!alreadyProcessed) {
+        try {
+          await Promise.allSettled([
+            sendPaymentConfirmation({
+              email: donor.email,
+              name: donor.name,
+              amount: payment.amount,
+              paymentMethod: donor.paymentMethod,
+              billingDay: donor.billingDay,
+              reference: payment.reference,
+              unsubscribeToken: donor.unsubscribeToken,
+            }),
+            sendPaymentConfirmationSms({
+              phone: donor.phone,
+              name: donor.name,
+              amount: payment.amount,
+              reference: payment.reference,
+              unsubscribeToken: donor.unsubscribeToken,
+            }),
+          ]);
+        } catch (notifyError) {
+          console.error("Failed to send confirmation:", notifyError);
+        }
       }
     }
 

@@ -33,11 +33,66 @@ export async function GET(request: NextRequest) {
 
     for (const donor of eligibleDonors) {
       if (!donor.authorizationCode) {
-        results.push({
-          donorId: donor.id,
-          status: "skipped",
-          error: "No authorization code",
-        });
+        // No auth code — send a payment link instead of skipping
+        try {
+          const noAuthRef = generateReference();
+          await db.insert(payments).values({
+            donorId: donor.id,
+            amount: donor.amount,
+            reference: noAuthRef,
+            paymentMethod: "card",
+          });
+
+          const paystackResponse = await initializeTransaction({
+            email: donor.email,
+            amount: donor.amount,
+            reference: noAuthRef,
+            callbackUrl: `${APP_URL}/payment/verify`,
+            channels: ["card", "bank_transfer"],
+            metadata: {
+              donor_id: donor.id,
+              donor_name: donor.name,
+              payment_method: "card",
+              recurring: true,
+              source: "no_auth_code_fallback",
+            },
+          });
+
+          const paymentUrl = paystackResponse.data.authorization_url;
+
+          await Promise.allSettled([
+            sendFailedChargePaymentLink({
+              email: donor.email,
+              name: donor.name,
+              amount: donor.amount,
+              paymentUrl,
+              unsubscribeToken: donor.unsubscribeToken,
+            }),
+            sendFailedChargePaymentLinkSms({
+              phone: donor.phone,
+              name: donor.name,
+              amount: donor.amount,
+              paymentUrl,
+              unsubscribeToken: donor.unsubscribeToken,
+            }),
+          ]);
+
+          results.push({
+            donorId: donor.id,
+            status: "sent_payment_link",
+            error: "No authorization code — sent payment link",
+          });
+        } catch (noAuthError) {
+          console.error(
+            `Failed to send payment link to donor ${donor.id} (no auth):`,
+            noAuthError
+          );
+          results.push({
+            donorId: donor.id,
+            status: "failed",
+            error: "No authorization code and failed to send payment link",
+          });
+        }
         continue;
       }
 
@@ -92,6 +147,7 @@ export async function GET(request: NextRequest) {
                 name: donor.name,
                 amount: donor.amount,
                 reference,
+                unsubscribeToken: donor.unsubscribeToken,
               }),
             ]);
           } catch (notifyError) {
@@ -141,6 +197,7 @@ export async function GET(request: NextRequest) {
                 name: donor.name,
                 amount: donor.amount,
                 paymentUrl,
+                unsubscribeToken: donor.unsubscribeToken,
               }),
             ]);
           } catch (fallbackError) {
@@ -201,6 +258,7 @@ export async function GET(request: NextRequest) {
               name: donor.name,
               amount: donor.amount,
               paymentUrl,
+              unsubscribeToken: donor.unsubscribeToken,
             }),
           ]);
         } catch (fallbackError) {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { v4 as uuidv4 } from "uuid";
+import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { donors, payments } from "@/lib/db/schema";
 import { donationFormSchema } from "@/lib/validations";
@@ -27,26 +28,55 @@ export async function POST(request: NextRequest) {
     const data = parsed.data;
     const amountInKobo = nairaToKobo(data.amount);
     const reference = generateReference();
-    const unsubscribeToken = uuidv4();
 
-    // Create donor record
-    const [donor] = await db
-      .insert(donors)
-      .values({
-        name: data.name,
-        email: data.email,
-        phone: data.phone,
-        address: null,
-        amount: amountInKobo,
-        paymentMethod: data.paymentMethod,
-        billingDay: data.billingDay,
-        unsubscribeToken,
-      })
-      .returning();
+    // Check for existing donor with same email
+    const [existingDonor] = await db
+      .select()
+      .from(donors)
+      .where(eq(donors.email, data.email))
+      .limit(1);
+
+    let donorId: string;
+
+    if (existingDonor) {
+      // Update existing donor with new preferences, reactivate if inactive
+      await db
+        .update(donors)
+        .set({
+          name: data.name,
+          phone: data.phone,
+          amount: amountInKobo,
+          paymentMethod: data.paymentMethod,
+          billingDay: data.billingDay,
+          isActive: true,
+          updatedAt: new Date(),
+        })
+        .where(eq(donors.id, existingDonor.id));
+
+      donorId = existingDonor.id;
+    } else {
+      // Create new donor
+      const unsubscribeToken = uuidv4();
+      const [donor] = await db
+        .insert(donors)
+        .values({
+          name: data.name,
+          email: data.email,
+          phone: data.phone,
+          address: null,
+          amount: amountInKobo,
+          paymentMethod: data.paymentMethod,
+          billingDay: data.billingDay,
+          unsubscribeToken,
+        })
+        .returning();
+
+      donorId = donor.id;
+    }
 
     // Create pending payment record
     await db.insert(payments).values({
-      donorId: donor.id,
+      donorId,
       amount: amountInKobo,
       reference,
       paymentMethod: data.paymentMethod,
@@ -63,7 +93,7 @@ export async function POST(request: NextRequest) {
       callbackUrl: `${getBaseUrl(request)}/payment/verify`,
       channels,
       metadata: {
-        donor_id: donor.id,
+        donor_id: donorId,
         donor_name: data.name,
         payment_method: data.paymentMethod,
       },

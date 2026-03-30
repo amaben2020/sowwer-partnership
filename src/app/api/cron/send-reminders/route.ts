@@ -114,6 +114,7 @@ export async function GET(request: NextRequest) {
               name: donor.name,
               amount: donor.amount,
               paymentUrl: paystackResponse.data.authorization_url,
+              unsubscribeToken: donor.unsubscribeToken,
             }),
           ]);
 
@@ -136,6 +137,7 @@ export async function GET(request: NextRequest) {
               name: donor.name,
               amount: donor.amount,
               billingDay: donor.billingDay,
+              unsubscribeToken: donor.unsubscribeToken,
             }),
           ]);
           results.push({ donorId: donor.id, type: "card_reminder", status: "sent" });

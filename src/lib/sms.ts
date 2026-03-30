@@ -1,4 +1,4 @@
-import { APP_NAME } from "./constants";
+import { APP_NAME, APP_URL } from "./constants";
 import { formatNaira, ordinalDay } from "./utils";
 
 const TERMII_API_KEY = process.env.TERMII_API_KEY;
@@ -42,13 +42,18 @@ async function sendSms(to: string, message: string): Promise<void> {
   }
 }
 
+function optOutLine(unsubscribeToken: string): string {
+  return `\nTo opt out: ${APP_URL}/unsubscribe/${unsubscribeToken}`;
+}
+
 export async function sendPaymentConfirmationSms(params: {
   phone: string;
   name: string;
   amount: number;
   reference: string;
+  unsubscribeToken: string;
 }): Promise<void> {
-  const message = `Hi ${params.name}, thank you for your ${formatNaira(params.amount)}/month partnership with ${APP_NAME}! Ref: ${params.reference}. God bless you!`;
+  const message = `Hi ${params.name}, thank you for your ${formatNaira(params.amount)}/month partnership with ${APP_NAME}! Ref: ${params.reference}. God bless you!${optOutLine(params.unsubscribeToken)}`;
   await sendSms(params.phone, message);
 }
 
@@ -57,8 +62,9 @@ export async function sendRecurringPaymentSuccessSms(params: {
   name: string;
   amount: number;
   reference: string;
+  unsubscribeToken: string;
 }): Promise<void> {
-  const message = `Hi ${params.name}, your monthly ${formatNaira(params.amount)} donation to ${APP_NAME} was successful. Ref: ${params.reference}. Thank you!`;
+  const message = `Hi ${params.name}, your monthly ${formatNaira(params.amount)} donation to ${APP_NAME} was successful. Ref: ${params.reference}. Thank you!${optOutLine(params.unsubscribeToken)}`;
   await sendSms(params.phone, message);
 }
 
@@ -67,8 +73,9 @@ export async function sendCardReminderSms(params: {
   name: string;
   amount: number;
   billingDay: number;
+  unsubscribeToken: string;
 }): Promise<void> {
-  const message = `Hi ${params.name}, your ${formatNaira(params.amount)} ${APP_NAME} donation is coming up on the ${ordinalDay(params.billingDay)}. Thank you for your partnership!`;
+  const message = `Hi ${params.name}, your ${formatNaira(params.amount)} ${APP_NAME} donation is coming up on the ${ordinalDay(params.billingDay)}. Thank you for your partnership!${optOutLine(params.unsubscribeToken)}`;
   await sendSms(params.phone, message);
 }
 
@@ -77,8 +84,9 @@ export async function sendTransferPaymentLinkSms(params: {
   name: string;
   amount: number;
   paymentUrl: string;
+  unsubscribeToken: string;
 }): Promise<void> {
-  const message = `Hi ${params.name}, your ${formatNaira(params.amount)} ${APP_NAME} partnership payment is due. Pay here: ${params.paymentUrl}`;
+  const message = `Hi ${params.name}, your ${formatNaira(params.amount)} ${APP_NAME} partnership payment is due. Pay here: ${params.paymentUrl}${optOutLine(params.unsubscribeToken)}`;
   await sendSms(params.phone, message);
 }
 
@@ -87,7 +95,8 @@ export async function sendFailedChargePaymentLinkSms(params: {
   name: string;
   amount: number;
   paymentUrl: string;
+  unsubscribeToken: string;
 }): Promise<void> {
-  const message = `Hi ${params.name}, we couldn't charge your card for ${formatNaira(params.amount)}. Please pay here: ${params.paymentUrl}`;
+  const message = `Hi ${params.name}, we couldn't charge your card for ${formatNaira(params.amount)}. Please pay here: ${params.paymentUrl}${optOutLine(params.unsubscribeToken)}`;
   await sendSms(params.phone, message);
 }

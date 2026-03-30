@@ -108,6 +108,7 @@ export async function GET(request: NextRequest) {
             name: donor.name,
             amount: donor.amount,
             paymentUrl,
+            unsubscribeToken: donor.unsubscribeToken,
           }),
         ]);
 
